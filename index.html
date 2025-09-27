@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Deonus Posters</title>
+  <meta name="viewport" content="width=700" />
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #fff;
+      margin: 0;
+      padding: 20px;
+    }
+
+    .poster-wrapper {
+      text-align: center;
+      margin-bottom: 60px;
+      position: relative;
+    }
+
+   .poster {
+  width: 680px;
+  height: 680px;
+  box-sizing: border-box;
+  border: 2px solid #ccc;
+  padding: 20px;
+  background-color: white;
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  margin: 0 auto;
+  position: relative;
+  z-index: 1;
+}
+
+   .logo {
+  position: absolute;
+  top: -35px; /* move it higher */
+  left: 10px;
+  width: 180px;
+  height: auto;
+  z-index: 2;
+}
+
+    .product-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .product-block img {
+      width: 250px;
+      height: 250px;
+      object-fit: cover;
+      margin-bottom: 10px;
+    }
+
+    .price {
+      color: red;
+      font-size: 38px;
+      font-weight: bold;
+    }
+
+    .product-1 {
+      grid-column: 1 / 3;
+      grid-row: 1;
+    }
+
+    .product-2 {
+      grid-column: 1;
+      grid-row: 2;
+    }
+
+    .product-3 {
+      grid-column: 2;
+      grid-row: 2;
+    }
+
+    .download-btn {
+      margin-top: 15px;
+      display: inline-block;
+      padding: 10px 20px;
+      background-color: #007bff;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 16px;
+      transition: background-color 0.3s ease;
+    }
+
+    .download-btn:hover {
+      background-color: #0056b3;
+    }
+  </style>
+</head>
+<body>
+  <div id="poster-container"></div>
+
+  <script type="module">
+    const posterContainer = document.getElementById('poster-container');
+    let leftoverProducts = [];
+
+    function buildImageUrl(filename) {
+      const match = filename.match(/-(\d+)/);
+      if (!match) return '';
+      const folder = match[1].substring(0, 3);
+      const originalUrl = `https://deonus.com/gallery/img/prd/250/250/${folder}/${filename}`;
+      return `/proxy-image?url=${encodeURIComponent(originalUrl)}`;
+    }
+
+    async function fetchProducts() {
+      const res = await fetch('/api/products');
+      const data = await res.json();
+      return data;
+    }
+
+    function waitForImagesToLoad(container) {
+      const images = container.querySelectorAll('img');
+      const promises = Array.from(images).map(img => {
+        if (img.complete && img.naturalHeight !== 0) return Promise.resolve();
+        return new Promise(resolve => {
+          img.onload = resolve;
+          img.onerror = resolve;
+        });
+      });
+      return Promise.all(promises);
+    }
+
+    function createProductBlock(product, className) {
+      const block = document.createElement('div');
+      block.className = `product-block ${className}`;
+
+      const img = document.createElement('img');
+      img.src = buildImageUrl(product.product_image);
+
+      const price = document.createElement('div');
+      price.className = 'price';
+      price.textContent = `$${product.product_offer_price}+`;
+
+      block.appendChild(img);
+      block.appendChild(price);
+      return block;
+    }
+
+    async function loadPosters() {
+      let allProducts = [...leftoverProducts];
+
+      while (allProducts.length < 9) {
+        const newProducts = await fetchProducts();
+        allProducts = [...allProducts, ...newProducts];
+      }
+
+      const postersToRender = Math.floor(allProducts.length / 3);
+      leftoverProducts = allProducts.slice(postersToRender * 3);
+
+      for (let i = 0; i < postersToRender * 3; i += 3) {
+        const [p1, p2, p3] = allProducts.slice(i, i + 3);
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'poster-wrapper';
+
+        const poster = document.createElement('div');
+        poster.className = 'poster';
+
+        const logo = document.createElement('img');
+        logo.className = 'logo';
+        logo.src = '/public/logo.png';
+        poster.appendChild(logo);
+
+        const product1 = createProductBlock(p1, 'product-1');
+        const product2 = createProductBlock(p2, 'product-2');
+        const product3 = createProductBlock(p3, 'product-3');
+
+        poster.appendChild(product1);
+        poster.appendChild(product2);
+        poster.appendChild(product3);
+
+        wrapper.appendChild(poster);
+        posterContainer.appendChild(wrapper);
+
+        await waitForImagesToLoad(poster);
+
+        // ✅ Pre-render canvas
+        const canvas = await html2canvas(poster, {
+          useCORS: true,
+          allowTaint: false
+        });
+
+        const downloadBtn = document.createElement('button');
+        downloadBtn.className = 'download-btn';
+        downloadBtn.textContent = 'Download Poster';
+        downloadBtn.onclick = () => {
+          const link = document.createElement('a');
+          link.download = `poster-${Date.now()}.png`;
+          link.href = canvas.toDataURL();
+          link.click();
+        };
+
+        wrapper.appendChild(downloadBtn);
+      }
+    }
+
+    loadPosters();
+  </script>
+</body>
+</html>
